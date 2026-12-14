@@ -17,7 +17,7 @@ tags:
 # mova-tts
 
 Ukrainian text-to-speech with voice cloning. This model is a **fine-tune of
-[neuphonic/neutts-air](https://huggingface.co/neuphonic/neutts-air)** on ~1460 hours of
+[neuphonic/neutts-air](https://huggingface.co/neuphonic/neutts-air)** on ~1800 hours of
 Ukrainian speech. It generates [NeuCodec](https://huggingface.co/neuphonic/neucodec) tokens
 from IPA phonemes, and it clones a voice from a 3–12 second reference recording.
 
@@ -48,10 +48,10 @@ IPA. It also handles streaming decoding, with left context and a crossfade.
 
 | preset | voice | UTMOS | WER | sample |
 |---|---|---:|---:|---|
-| `tetiana` (default) | female | 3.64 | 0.020 | [samples/tetiana.wav](samples/tetiana.wav) |
-| `mykyta` | male | 3.67 | 0.000 | [samples/mykyta.wav](samples/mykyta.wav) |
-| `oleksa` | male | 3.41 | 0.020 | [samples/oleksa.wav](samples/oleksa.wav) |
-| `lada` | female | 2.47 | 0.029 | [samples/lada.wav](samples/lada.wav) |
+| `tetiana` (default) | female | 3.66 | 0.029 | [samples/tetiana.wav](samples/tetiana.wav) |
+| `mykyta` | male | 3.70 | 0.010 | [samples/mykyta.wav](samples/mykyta.wav) |
+| `oleksa` | male | 3.46 | 0.010 | [samples/oleksa.wav](samples/oleksa.wav) |
+| `lada` | female | 2.47 | 0.010 | [samples/lada.wav](samples/lada.wav) |
 
 ```python
 from mova_tts import MovaTTS, preset
@@ -79,14 +79,14 @@ that were never seen in training. Each speaker was cloned from a different sente
 
 | | WER | CER | UTMOS | speaker similarity |
 |---|---:|---:|---:|---:|
-| whole utterance, Q8_0 | 0.107 | 0.028 | 3.52 | 0.49 |
-| streaming, Q8_0 | 0.117 | 0.030 | 3.45 | 0.49 |
-| streaming, Q4_K_M | 0.117 | 0.033 | 3.40 | 0.48 |
+| whole utterance, Q8_0 | 0.098 | 0.024 | 3.58 | 0.48 |
+| streaming, Q8_0 | 0.094 | 0.023 | 3.51 | 0.48 |
+| streaming, Q4_K_M | 0.101 | 0.026 | 3.47 | 0.48 |
 
 Measured through the mova-tts package with one sampling seed; a single run varies by about
-±0.01 WER. The same weights sampled by llama.cpp without a repetition penalty (mova-tts 0.2.1)
-scored 0.114 / 0.141 / 0.140 WER; model version 0.1 scored 0.123 / 0.136 / 0.131 WER and
-3.46 / 3.37 / 3.33 UTMOS on the same sentences and seed.
+±0.01 WER. The previous model (tag `v0.2.3`, ~1460 h, mova-tts 0.2.3) scored
+0.107 / 0.117 / 0.117 WER and 3.52 / 3.45 / 3.40 UTMOS on the same sentences and seed;
+model version 0.1 scored 0.123 / 0.136 / 0.131 WER and 3.46 / 3.37 / 3.33 UTMOS.
 
 WER and CER come from Whisper large-v3 transcripts. UTMOS is a predicted naturalness score from 1 to 5.
 Speaker similarity is the ECAPA cosine to the speaker's real recordings.
@@ -95,19 +95,21 @@ Speed (streaming, front-end included): first audio after 0.11 s on an RTX 4090 (
 after 0.9 s on an i9-13900KF CPU with 8 threads (RTF 0.69).
 
 Sample with Hugging Face `generate()` settings (repetition penalty 1.1, top-k 50, top-p 0.8,
-temperature 1.0), and penalise the end token like the codes so a take does not stop before
-its last word. The mova-tts package does this on top of llama.cpp logits; llama-cpp-python's
-built-in sampler gives clearly worse speech with this model.
+temperature 1.0), penalise the end token like the codes, and do not allow it before 70% of the
+expected length (reference codes per phoneme times the text's phonemes), so a take does not
+stop before its last word. The mova-tts package does this on top of llama.cpp logits;
+llama-cpp-python's built-in sampler gives clearly worse speech with this model.
 
 ## Training
 
 - **Base:** [neuphonic/neutts-air](https://huggingface.co/neuphonic/neutts-air), a 0.7B
   Qwen-based speech LM (Apache-2.0). Full fine-tune from the base, 30k steps, LR 4e-5.
-- **Data:** ~1460 hours of Ukrainian speech: audiobooks read by professional narrators,
-  podcasts, Common Voice, and studio voice recordings. Leading and trailing silence was trimmed,
-  utterances with long internal pauses were dropped, every clip scoring below 2.5 UTMOS was
-  removed (~280 h), no single narrator has more than 20 hours, and all audio was re-encoded
-  with NeuCodec. The training data is not released.
+- **Data:** ~1800 hours of Ukrainian speech from about 1900 voices: audiobooks read by 547
+  narrators (1690 h), Common Voice (49 h), podcasts (27 h), and studio voice recordings (32 h),
+  sampled 65 / 15 / 10 / 10 %. Clips were filtered by quality scores, no single voice has more
+  than 10 hours, and all audio was re-encoded with NeuCodec. For audiobook clips the reference
+  in the training prompt is another clip of the same narrator. The training data is not
+  released.
 - **Text:** IPA from ipa-uk. The stress labels were taken from the audio itself: the text was
   aligned with the Montreal Forced Aligner, and an acoustic detector marked the stress the
   speaker actually used. The model therefore learned real spoken stress, not dictionary stress.
