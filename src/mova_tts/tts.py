@@ -37,6 +37,10 @@ MIN_CODES_PER_CHAR = 1           # early-stop guard
 # 0.16-0.17 vs 0.105) and its repeat_penalty cut sounds out of words; HF's penalty does not.
 SAMPLING = dict(temperature=1.0, top_k=50, top_p=0.8, repeat_penalty=1.1)
 MIN_NEW_TOKENS = 50              # as the HF eval: no end token for the first 50 codes (1 s)
+# No end token before END_BAN x the expected length (the reference's codes per IPA char x the
+# target's IPA chars): without it the v10 model sometimes stopped before the last word; with it
+# the silent tail stays under 0.3 s and no latency is added.
+END_BAN = 0.7
 _SPEECH = re.compile(r"<\|speech_(\d+)\|>")
 _END = "<|SPEECH_GENERATION_END|>"
 _SENT = re.compile(r"(?<=[.!?…])\s+")
@@ -319,6 +323,8 @@ class MovaTTS:
                              "reference or shorter text")
         cap = min(N_CTX - n, MAX_CODES_PER_CHAR * len(ipa) + 50)
         min_new = min(MIN_NEW_TOKENS, MIN_CODES_PER_CHAR * len(ipa))
+        expected = len(voice.codes) / max(1, len(voice.ipa)) * len(ipa)
+        min_new = min(max(min_new, int(END_BAN * expected)), cap - 1)
         rng = np.random.default_rng(seed)
         seen = np.zeros(self.backbone.n_vocab(), bool)
         seen[toks] = True

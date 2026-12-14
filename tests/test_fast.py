@@ -191,6 +191,15 @@ def test_end_token_is_banned_for_the_first_codes():
     assert len(codes) == 30
 
 
+def test_end_token_is_banned_before_most_of_the_expected_length():
+    """The reference speaks 4 codes per IPA char, so 30 chars are expected to take 120 codes:
+    the end is not allowed before END_BAN (0.7) of that, even if the model wants to stop."""
+    t = _tts(_FlakyBackbone(n=40), ipa="a" * 30)
+    v = Voice(np.arange(40), "r" * 10)
+    codes = [c for cs in t._codes("a" * 30, v, seed=0) for c in cs]
+    assert len(codes) == 84
+
+
 def test_early_stop_is_retried_in_synthesize():
     """Long text (60 IPA chars): the end is allowed after 50 codes but 60 are needed."""
     bb = _FlakyBackbone(n=70)
